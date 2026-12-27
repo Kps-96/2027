@@ -1,0 +1,17 @@
+{
+  "name": "Stream Maintainer — 2027",
+  "short_name": "Stream 2027",
+  "description": "Local-first 2027 life management, TNPSC & tech career planner, personal finance, wellness, and analytics.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0F172A",
+  "theme_color": "#5146C7",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

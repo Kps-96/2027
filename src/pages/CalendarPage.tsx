@@ -1,0 +1,526 @@
+import React, { useMemo, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useNavigate } from 'react-router-dom';
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Edit3, Plus } from 'lucide-react';
+import { db } from '../database/db';
+import { useApp } from '../context/AppContext';
+import { Modal } from '../components/ui/Modal';
+import {
+  calculateYearDaySummary,
+  classifyDate,
+  getClassificationMeta,
+} from '../services/scheduleService';
+import { addDaysToDateOnly, formatDateOnly, formatDisplayDate, generateId, parseDateOnly } from '../utils/dateUtils';
+import type { OverrideType } from '../types';
+
+type CalendarView = 'year' | 'month' | 'week';
+
+const MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+const WEEKDAYS_MON = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+export const CalendarPage: React.FC = () => {
+  const navigate = useNavigate();
+  const { settings, activePlanningDate } = useApp();
+
+  const overrides = useLiveQuery(() => db.calendarOverrides.toArray(), []) ?? [];
+  const tasks = useLiveQuery(() => db.tasks.toArray(), []) ?? [];
+
+  const [view, setView] = useState<CalendarView>('month');
+  const [selectedDate, setSelectedDate] = useState(activePlanningDate);
+  const [selectedMonth, setSelectedMonth] = useState(() => Number(activePlanningDate.slice(5, 7)));
+
+  // Override Modal
+  const [overrideDate, setOverrideDate] = useState<string | null>(null);
+  const [overrideType, setOverrideType] = useState<OverrideType>('holiday');
+  const [overrideLabel, setOverrideLabel] = useState('');
+
+  // Quick Task Modal
+  const [quickTaskDate, setQuickTaskDate] = useState<string | null>(null);
+  const [taskTitle, setTaskTitle] = useState('');
+
+  const overridesMap = useMemo(
+    () => new Map(overrides.map((o) => [o.date, o])),
+    [overrides]
+  );
+
+  const tasksByDate = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const t of tasks) {
+      map.set(t.scheduledDate, (map.get(t.scheduledDate) ?? 0) + 1);
+    }
+    return map;
+  }, [tasks]);
+
+  const yearSummary = useMemo(
+    () => calculateYearDaySummary(2027, overrides, settings),
+    [overrides, settings]
+  );
+
+  const openDayPlanner = (dateStr: string) => {
+    navigate(`/planner/${dateStr}`);
+  };
+
+  const openOverrideModal = (dateStr: string) => {
+    const existing = overridesMap.get(dateStr);
+    setOverrideDate(dateStr);
+    setOverrideType(existing?.overrideType ?? 'holiday');
+    setOverrideLabel(existing?.label ?? '');
+  };
+
+  const saveOverride = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!overrideDate) return;
+    await db.calendarOverrides.put({
+      date: overrideDate,
+      overrideType,
+      label: overrideLabel.trim() || overrideType.replace(/_/g, ' '),
+      notes: '',
+    });
+    setOverrideDate(null);
+  };
+
+  const clearOverride = async () => {
+    if (!overrideDate) return;
+    await db.calendarOverrides.delete(overrideDate);
+    setOverrideDate(null);
+  };
+
+  const saveQuickTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quickTaskDate || !taskTitle.trim()) return;
+    const now = new Date().toISOString();
+    await db.tasks.add({
+      id: generateId('task'),
+      title: taskTitle.trim(),
+      description: '',
+      category: 'General',
+      priority: 'medium',
+      isTopThree: false,
+      scheduledDate: quickTaskDate,
+      estimatedMinutes: 30,
+      status: 'planned',
+      recurrence: 'none',
+      notes: '',
+      createdAt: now,
+      updatedAt: now,
+    });
+    setTaskTitle('');
+    setQuickTaskDate(null);
+  };
+
+  const buildMonthGrid = (monthNum: number) => {
+    const firstOfMonth = new Date(2027, monthNum - 1, 1, 12, 0, 0, 0);
+    const daysCount = new Date(2027, monthNum, 0).getDate();
+    // Monday = 0 .. Sunday = 6
+    const offset = (firstOfMonth.getDay() + 6) % 7;
+    const cells: Array<string | null> = Array(offset).fill(null);
+    for (let d = 1; d <= daysCount; d++) {
+      cells.push(formatDateOnly(new Date(2027, monthNum - 1, d, 12, 0, 0, 0)));
+    }
+    return cells;
+  };
+
+  const weekDates = useMemo(() => {
+    const d = parseDateOnly(selectedDate);
+    const offset = (d.getDay() + 6) % 7;
+    const mondayStr = addDaysToDateOnly(selectedDate, -offset);
+    return Array.from({ length: 7 }, (_, i) => addDaysToDateOnly(mondayStr, i));
+  }, [selectedDate]);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">2027 Calendar</h1>
+          <p className="text-sm text-[var(--text-muted)]">
+            Timezone: {settings.timezone} · Working Saturdays: {settings.workingSaturdays.join(', ')}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedDate(activePlanningDate);
+              setSelectedMonth(Number(activePlanningDate.slice(5, 7)));
+            }}
+            className="rounded-xl border border-[var(--border-color)] px-3 py-2 text-xs font-medium hover:bg-[var(--bg-subtle)]"
+          >
+            Today
+          </button>
+          <div className="inline-flex rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-1">
+            {(['year', 'month', 'week'] as CalendarView[]).map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setView(v)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold capitalize ${
+                  view === v
+                    ? 'bg-[#5146C7] text-white'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {v}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* 2027 Summary Strip */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-6">
+        <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-3 text-xs">
+          <div className="text-[var(--text-muted)]">Total Days</div>
+          <div className="mt-0.5 text-lg font-bold">{yearSummary.totalDays}</div>
+        </div>
+        <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-3 text-xs">
+          <div className="text-[var(--text-muted)]">Working Sat</div>
+          <div className="mt-0.5 text-lg font-bold text-amber-600">{yearSummary.workingSaturdays}</div>
+        </div>
+        <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-3 text-xs">
+          <div className="text-[var(--text-muted)]">Leave Sat</div>
+          <div className="mt-0.5 text-lg font-bold text-emerald-600">{yearSummary.leaveSaturdays}</div>
+        </div>
+        <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-3 text-xs">
+          <div className="text-[var(--text-muted)]">Fun Fridays</div>
+          <div className="mt-0.5 text-lg font-bold text-violet-600">{yearSummary.funFridays}</div>
+        </div>
+        <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-3 text-xs">
+          <div className="text-[var(--text-muted)]">Custom Holidays</div>
+          <div className="mt-0.5 text-lg font-bold text-teal-600">{yearSummary.customHolidays}</div>
+        </div>
+        <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-3 text-xs">
+          <div className="text-[var(--text-muted)]">Total Leave Days</div>
+          <div className="mt-0.5 text-lg font-bold text-emerald-600">
+            {yearSummary.totalPlannedLeaveDays}
+          </div>
+        </div>
+      </div>
+
+      {/* YEAR VIEW */}
+      {view === 'year' && (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {MONTHS.map((mName, idx) => {
+            const mNum = idx + 1;
+            const cells = buildMonthGrid(mNum);
+            return (
+              <div
+                key={mName}
+                className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-4 shadow-sm"
+              >
+                <div className="mb-2 flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedMonth(mNum);
+                      setView('month');
+                    }}
+                    className="text-sm font-bold hover:text-[#5146C7]"
+                  >
+                    {mName} 2027
+                  </button>
+                </div>
+                <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-[var(--text-muted)]">
+                  {WEEKDAYS_MON.map((w) => (
+                    <div key={w}>{w[0]}</div>
+                  ))}
+                </div>
+                <div className="mt-1 grid grid-cols-7 gap-1">
+                  {cells.map((dateStr, cIdx) => {
+                    if (!dateStr) return <div key={`e-${cIdx}`} />;
+                    const cls = classifyDate(dateStr, overridesMap, settings);
+                    const meta = getClassificationMeta(cls);
+                    const dayNum = Number(dateStr.slice(8, 10));
+                    return (
+                      <button
+                        key={dateStr}
+                        type="button"
+                        onClick={() => openDayPlanner(dateStr)}
+                        title={`${formatDisplayDate(dateStr)} — ${meta.label}`}
+                        className={`flex h-7 items-center justify-center rounded-md text-[11px] font-medium transition-transform hover:scale-105 ${meta.badgeClass}`}
+                      >
+                        {dayNum}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* MONTH VIEW */}
+      {view === 'month' && (
+        <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-4 shadow-sm">
+          <div className="mb-4 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setSelectedMonth((m) => (m > 1 ? m - 1 : 12))}
+              className="rounded-lg p-1.5 hover:bg-[var(--bg-subtle)]"
+              aria-label="Previous month"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <div className="flex items-center gap-2">
+              <CalendarIcon className="h-4 w-4 text-[#5146C7]" />
+              <span className="text-base font-bold">{MONTHS[selectedMonth - 1]} 2027</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedMonth((m) => (m < 12 ? m + 1 : 1))}
+              className="rounded-lg p-1.5 hover:bg-[var(--bg-subtle)]"
+              aria-label="Next month"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-7 gap-2 text-center text-xs font-semibold text-[var(--text-muted)]">
+            {WEEKDAYS_MON.map((w) => (
+              <div key={w} className="py-1">
+                {w}
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-1 grid grid-cols-7 gap-2">
+            {buildMonthGrid(selectedMonth).map((dateStr, idx) => {
+              if (!dateStr) return <div key={`m-empty-${idx}`} className="min-h-[82px]" />;
+              const cls = classifyDate(dateStr, overridesMap, settings);
+              const meta = getClassificationMeta(cls);
+              const override = overridesMap.get(dateStr);
+              const taskCount = tasksByDate.get(dateStr) ?? 0;
+
+              return (
+                <div
+                  key={dateStr}
+                  className={`flex min-h-[82px] flex-col justify-between rounded-xl border p-2 text-xs transition-colors ${
+                    dateStr === activePlanningDate
+                      ? 'border-[#5146C7] ring-1 ring-[#5146C7]'
+                      : 'border-[var(--border-color)]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <button
+                      type="button"
+                      onClick={() => openDayPlanner(dateStr)}
+                      className="font-bold hover:text-[#5146C7]"
+                    >
+                      {Number(dateStr.slice(8, 10))}
+                    </button>
+                    <div className="flex gap-0.5">
+                      <button
+                        type="button"
+                        onClick={() => openOverrideModal(dateStr)}
+                        title="Override day type / holiday"
+                        className="rounded p-0.5 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
+                        aria-label={`Override ${dateStr}`}
+                      >
+                        <Edit3 className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setQuickTaskDate(dateStr)}
+                        title="Quick add task"
+                        className="rounded p-0.5 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
+                        aria-label={`Add task on ${dateStr}`}
+                      >
+                        <Plus className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => openDayPlanner(dateStr)}
+                    className="mt-1 text-left space-y-1"
+                  >
+                    <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold ${meta.badgeClass}`}>
+                      {override ? override.label : meta.shortLabel}
+                    </span>
+                    {taskCount > 0 && (
+                      <div className="text-[10px] text-[var(--text-muted)]">
+                        {taskCount} task{taskCount > 1 ? 's' : ''}
+                      </div>
+                    )}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* WEEK VIEW */}
+      {view === 'week' && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] px-4 py-3">
+            <button
+              type="button"
+              onClick={() => setSelectedDate(addDaysToDateOnly(selectedDate, -7))}
+              className="rounded-lg p-1.5 hover:bg-[var(--bg-subtle)]"
+              aria-label="Previous week"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <span className="text-sm font-semibold">
+              {formatDisplayDate(weekDates[0], 'dd MMM')} – {formatDisplayDate(weekDates[6], 'dd MMM yyyy')}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedDate(addDaysToDateOnly(selectedDate, 7))}
+              className="rounded-lg p-1.5 hover:bg-[var(--bg-subtle)]"
+              aria-label="Next week"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="grid gap-3 md:grid-cols-7">
+            {weekDates.map((dateStr) => {
+              const cls = classifyDate(dateStr, overridesMap, settings);
+              const meta = getClassificationMeta(cls);
+              const dayTasks = tasks.filter((t) => t.scheduledDate === dateStr);
+              return (
+                <div
+                  key={dateStr}
+                  className="flex flex-col justify-between rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-3 text-xs"
+                >
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => openDayPlanner(dateStr)}
+                      className="font-bold hover:text-[#5146C7]"
+                    >
+                      {formatDisplayDate(dateStr, 'EEE dd MMM')}
+                    </button>
+                    <div className="mt-1">
+                      <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold ${meta.badgeClass}`}>
+                        {meta.shortLabel}
+                      </span>
+                    </div>
+                    <ul className="mt-2 space-y-1">
+                      {dayTasks.map((t) => (
+                        <li key={t.id} className="truncate rounded bg-[var(--bg-subtle)] px-1.5 py-1">
+                          {t.title}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openDayPlanner(dateStr)}
+                    className="mt-3 text-left text-[11px] font-medium text-[#5146C7] hover:underline dark:text-[#8E82F0]"
+                  >
+                    Open Day Planner →
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Override Modal */}
+      <Modal
+        open={Boolean(overrideDate)}
+        onClose={() => setOverrideDate(null)}
+        title={`Day Override (${overrideDate})`}
+        maxWidthClass="max-w-sm"
+      >
+        <form onSubmit={saveOverride} className="space-y-4">
+          <div>
+            <label className="mb-1 block text-xs font-medium">Override Type</label>
+            <select
+              value={overrideType}
+              onChange={(e) => setOverrideType(e.target.value as OverrideType)}
+              className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] px-3 py-2 text-sm"
+            >
+              <option value="holiday">Public / Company Holiday</option>
+              <option value="personal_leave">Personal Leave</option>
+              <option value="custom_working">Custom Working Day</option>
+              <option value="extra_working_saturday">Extra Working Saturday</option>
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium">Label</label>
+            <input
+              type="text"
+              placeholder="e.g. Pongal Holiday"
+              value={overrideLabel}
+              onChange={(e) => setOverrideLabel(e.target.value)}
+              className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] px-3 py-2 text-sm"
+            />
+          </div>
+          <div className="flex justify-between gap-2">
+            {overrideDate && overridesMap.has(overrideDate) ? (
+              <button
+                type="button"
+                onClick={() => void clearOverride()}
+                className="rounded-lg border border-red-500/40 px-3 py-2 text-xs font-medium text-red-500 hover:bg-red-500/10"
+              >
+                Remove Override
+              </button>
+            ) : (
+              <span />
+            )}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setOverrideDate(null)}
+                className="rounded-lg border border-[var(--border-color)] px-4 py-2 text-sm"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded-lg bg-[#5146C7] px-4 py-2 text-sm font-medium text-white"
+              >
+                Save
+              </button>
+            </div>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Quick Task Modal */}
+      <Modal
+        open={Boolean(quickTaskDate)}
+        onClose={() => setQuickTaskDate(null)}
+        title={`Quick Add Task (${quickTaskDate})`}
+        maxWidthClass="max-w-sm"
+      >
+        <form onSubmit={saveQuickTask} className="space-y-4">
+          <div>
+            <label className="mb-1 block text-xs font-medium">Task Title *</label>
+            <input
+              type="text"
+              required
+              value={taskTitle}
+              onChange={(e) => setTaskTitle(e.target.value)}
+              className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] px-3 py-2 text-sm"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setQuickTaskDate(null)}
+              className="rounded-lg border border-[var(--border-color)] px-4 py-2 text-sm"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="rounded-lg bg-[#5146C7] px-4 py-2 text-sm font-medium text-white"
+            >
+              Add Task
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+};
