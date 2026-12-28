@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
+  BedDouble,
   CalendarPlus,
   Check,
   CheckCircle2,
@@ -10,9 +11,14 @@ import {
   ChevronRight,
   Clock,
   Copy,
+  Dumbbell,
   Edit3,
+  Gamepad2,
+  GraduationCap,
+  Laptop,
   Plus,
   RotateCcw,
+  Smartphone,
   Trash2,
   Wand2,
 } from 'lucide-react';
@@ -306,7 +312,7 @@ export const DailyPlannerPage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate(`/planner/${addDaysToDateOnly(currentDate, -1)}`)}
-            className="rounded-lg border border-[var(--border-color)] p-2 hover:bg-[var(--bg-subtle)]"
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-[var(--border-color)] hover:bg-[var(--bg-subtle)]"
             aria-label="Previous day"
           >
             <ChevronLeft className="h-4 w-4" />
@@ -325,7 +331,7 @@ export const DailyPlannerPage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate(`/planner/${addDaysToDateOnly(currentDate, 1)}`)}
-            className="rounded-lg border border-[var(--border-color)] p-2 hover:bg-[var(--bg-subtle)]"
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border border-[var(--border-color)] hover:bg-[var(--bg-subtle)]"
             aria-label="Next day"
           >
             <ChevronRight className="h-4 w-4" />
@@ -342,7 +348,7 @@ export const DailyPlannerPage: React.FC = () => {
             className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] px-3 py-1.5 text-xs"
             aria-label="Jump to date"
           />
-          <div className="inline-flex rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] p-1">
+          <div className="flex w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] p-1 sm:w-auto sm:inline-flex">
             {(
               [
                 { id: 'minimum', label: 'Minimum Day' },
@@ -354,7 +360,7 @@ export const DailyPlannerPage: React.FC = () => {
                 key={m.id}
                 type="button"
                 onClick={() => void upsertDailyPlan({ mode: m.id })}
-                className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                className={`min-h-[40px] flex-1 rounded-lg px-2.5 py-2 text-sm font-semibold sm:min-h-0 sm:flex-none sm:py-1 sm:text-xs ${
                   (dailyPlan?.mode ?? 'normal') === m.id
                     ? 'bg-[#5146C7] text-white'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -397,7 +403,7 @@ export const DailyPlannerPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => openCreateTask(true)}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#5146C7] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#4338B5]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#5146C7] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#4338B5] sm:min-h-0 sm:px-3 sm:py-1.5 sm:text-xs"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add Task
@@ -486,91 +492,151 @@ export const DailyPlannerPage: React.FC = () => {
           {/* Daily Metrics & Reflection */}
           <section className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-5 shadow-sm space-y-4">
             <h2 className="text-base font-semibold">Daily Tracking & Reflection</h2>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div>
-                <label className="mb-1 block text-xs text-[var(--text-muted)]">Actual Sleep (hrs)</label>
+            <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3">
+              <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-app)] p-3 sm:p-3.5">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
+                    <BedDouble className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <label className="block text-sm font-semibold leading-tight">Actual Sleep</label>
+                    <div className="text-[11px] leading-tight text-[var(--text-muted)]">hours last night</div>
+                  </div>
+                </div>
                 <input
                   type="number"
                   step="0.5"
                   min={0}
                   max={24}
+                  placeholder="0.0"
                   value={dailyPlan?.actualSleepHours ?? ''}
                   onChange={(e) =>
                     void upsertDailyPlan({
                       actualSleepHours: e.target.value === '' ? null : Number(e.target.value),
                     })
                   }
-                  className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] px-3 py-1.5 text-sm"
+                  className="mt-3 w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-center text-lg font-bold text-[var(--text-primary)]"
+                  aria-label="Actual sleep in hours"
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-xs text-[var(--text-muted)]">Exercise (min)</label>
+              <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-app)] p-3 sm:p-3.5">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                    <Dumbbell className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <label className="block text-sm font-semibold leading-tight">Exercise</label>
+                    <div className="text-[11px] leading-tight text-[var(--text-muted)]">minutes today</div>
+                  </div>
+                </div>
                 <input
                   type="number"
                   min={0}
+                  placeholder="0"
                   value={dailyPlan?.exerciseMinutes ?? ''}
                   onChange={(e) =>
                     void upsertDailyPlan({
                       exerciseMinutes: e.target.value === '' ? null : Number(e.target.value),
                     })
                   }
-                  className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] px-3 py-1.5 text-sm"
+                  className="mt-3 w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-center text-lg font-bold text-[var(--text-primary)]"
+                  aria-label="Exercise in minutes"
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-xs text-[var(--text-muted)]">Exam Prep (min)</label>
+              <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-app)] p-3 sm:p-3.5">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                    <GraduationCap className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <label className="block text-sm font-semibold leading-tight">Exam Prep</label>
+                    <div className="text-[11px] leading-tight text-[var(--text-muted)]">minutes today</div>
+                  </div>
+                </div>
                 <input
                   type="number"
                   min={0}
+                  placeholder="0"
                   value={dailyPlan?.examPrepMinutes ?? ''}
                   onChange={(e) =>
                     void upsertDailyPlan({
                       examPrepMinutes: e.target.value === '' ? null : Number(e.target.value),
                     })
                   }
-                  className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] px-3 py-1.5 text-sm"
+                  className="mt-3 w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-center text-lg font-bold text-[var(--text-primary)]"
+                  aria-label="Exam preparation in minutes"
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-xs text-[var(--text-muted)]">Tech Learning (min)</label>
+              <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-app)] p-3 sm:p-3.5">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400">
+                    <Laptop className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <label className="block text-sm font-semibold leading-tight">Tech Learning</label>
+                    <div className="text-[11px] leading-tight text-[var(--text-muted)]">minutes today</div>
+                  </div>
+                </div>
                 <input
                   type="number"
                   min={0}
+                  placeholder="0"
                   value={dailyPlan?.techLearningMinutes ?? ''}
                   onChange={(e) =>
                     void upsertDailyPlan({
                       techLearningMinutes: e.target.value === '' ? null : Number(e.target.value),
                     })
                   }
-                  className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] px-3 py-1.5 text-sm"
+                  className="mt-3 w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-center text-lg font-bold text-[var(--text-primary)]"
+                  aria-label="Tech learning in minutes"
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-xs text-[var(--text-muted)]">Rec. Screen Time (min)</label>
+              <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-app)] p-3 sm:p-3.5">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400">
+                    <Smartphone className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <label className="block text-sm font-semibold leading-tight">Rec. Screen Time</label>
+                    <div className="text-[11px] leading-tight text-[var(--text-muted)]">minutes today</div>
+                  </div>
+                </div>
                 <input
                   type="number"
                   min={0}
+                  placeholder="0"
                   value={dailyPlan?.screenTimeMinutes ?? ''}
                   onChange={(e) =>
                     void upsertDailyPlan({
                       screenTimeMinutes: e.target.value === '' ? null : Number(e.target.value),
                     })
                   }
-                  className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] px-3 py-1.5 text-sm"
+                  className="mt-3 w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-center text-lg font-bold text-[var(--text-primary)]"
+                  aria-label="Recreational screen time in minutes"
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-xs text-[var(--text-muted)]">Gaming Time (min)</label>
+              <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-app)] p-3 sm:p-3.5">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-500/15 text-violet-600 dark:text-violet-400">
+                    <Gamepad2 className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <label className="block text-sm font-semibold leading-tight">Gaming Time</label>
+                    <div className="text-[11px] leading-tight text-[var(--text-muted)]">minutes today</div>
+                  </div>
+                </div>
                 <input
                   type="number"
                   min={0}
+                  placeholder="0"
                   value={dailyPlan?.gamingMinutes ?? ''}
                   onChange={(e) =>
                     void upsertDailyPlan({
                       gamingMinutes: e.target.value === '' ? null : Number(e.target.value),
                     })
                   }
-                  className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] px-3 py-1.5 text-sm"
+                  className="mt-3 w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-center text-lg font-bold text-[var(--text-primary)]"
+                  aria-label="Gaming time in minutes"
                 />
               </div>
             </div>

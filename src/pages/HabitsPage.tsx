@@ -203,14 +203,14 @@ export const HabitsPage: React.FC = () => {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Habit Tracker — 2027</h1>
           <p className="text-sm text-[var(--text-muted)]">
-            Track consistency without penalizing planned rest days or future dates.
+            Tap a day to mark a habit done. Planned rest days are okay — they never count against you.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setShowArchived((s) => !s)}
-            className="rounded-xl border border-[var(--border-color)] px-3 py-2 text-xs font-medium hover:bg-[var(--bg-subtle)]"
+            className="min-h-[44px] rounded-xl border border-[var(--border-color)] px-3.5 py-2.5 text-sm font-medium hover:bg-[var(--bg-subtle)] sm:min-h-0 sm:px-3 sm:py-2 sm:text-xs"
           >
             {showArchived ? 'Show Active/Paused' : 'Show Archived'}
           </button>
@@ -230,7 +230,7 @@ export const HabitsPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setMonth((m) => (m > 1 ? m - 1 : 12))}
-          className="rounded-lg p-1.5 hover:bg-[var(--bg-subtle)]"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg hover:bg-[var(--bg-subtle)]"
           aria-label="Previous month"
         >
           <ChevronLeft className="h-4 w-4" />
@@ -239,7 +239,7 @@ export const HabitsPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setMonth((m) => (m < 12 ? m + 1 : 1))}
-          className="rounded-lg p-1.5 hover:bg-[var(--bg-subtle)]"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg hover:bg-[var(--bg-subtle)]"
           aria-label="Next month"
         >
           <ChevronRight className="h-4 w-4" />
@@ -247,11 +247,14 @@ export const HabitsPage: React.FC = () => {
       </div>
 
       {/* Monthly Habit Grid */}
-      <div className="overflow-x-auto rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] shadow-sm">
+      <p className="text-xs font-medium text-[var(--text-muted)] sm:hidden">
+        Swipe sideways to see all days of the month →
+      </p>
+      <div className="table-scroll rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] shadow-sm">
         <table className="w-full border-collapse text-xs">
           <thead>
             <tr className="border-b border-[var(--border-color)] bg-[var(--bg-subtle)]">
-              <th className="sticky left-0 z-10 min-w-[200px] bg-[var(--bg-subtle)] px-4 py-3 text-left font-semibold">
+              <th className="sticky left-0 z-10 min-w-[150px] bg-[var(--bg-subtle)] px-4 py-3 text-left font-semibold sm:min-w-[200px]">
                 Habit
               </th>
               <th className="px-2 py-3 text-center font-semibold">Streak</th>
@@ -259,7 +262,7 @@ export const HabitsPage: React.FC = () => {
               {daysInMonth.map((d) => (
                 <th
                   key={d.dateStr}
-                  className={`min-w-[28px] px-1 py-2 text-center font-medium ${
+                  className={`min-w-[34px] px-1 py-2 text-center font-medium sm:min-w-[28px] ${
                     d.dateStr === todayStr ? 'bg-[#5146C7]/15 text-[#5146C7]' : 'text-[var(--text-muted)]'
                   }`}
                 >
@@ -320,7 +323,7 @@ export const HabitsPage: React.FC = () => {
                                   ? `${entry.value ?? (done ? 'Done' : 'Missed')}`
                                   : 'Click to log'
                           }
-                          className={`mx-auto flex h-6 w-6 items-center justify-center rounded-md border text-[10px] transition-colors ${
+                          className={`mx-auto flex h-8 w-8 items-center justify-center rounded-md border text-[11px] transition-colors sm:h-6 sm:w-6 sm:text-[10px] ${
                             !scheduled
                               ? 'cursor-not-allowed border-transparent bg-[var(--bg-subtle)]/40 opacity-40'
                               : isRest

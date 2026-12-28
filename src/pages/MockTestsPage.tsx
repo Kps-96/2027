@@ -508,7 +508,7 @@ export const MockTestsPage: React.FC = () => {
 
           {/* Questions & Marking Scheme */}
           <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-subtle)]/50 p-3">
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-3">
               <div>
                 <label className="block text-[11px] text-[var(--text-muted)]">Total Questions</label>
                 <input

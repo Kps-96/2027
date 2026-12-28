@@ -482,7 +482,10 @@ export const FinancePage: React.FC = () => {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="table-scroll">
+            <p className="px-4 pt-3 text-xs font-medium text-[var(--text-muted)] sm:hidden">
+              Swipe sideways to see amounts and actions →
+            </p>
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-[var(--border-color)] text-xs uppercase tracking-wider text-[var(--text-muted)]">

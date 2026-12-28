@@ -11,7 +11,7 @@ import {
   getClassificationMeta,
 } from '../services/scheduleService';
 import { addDaysToDateOnly, formatDateOnly, formatDisplayDate, generateId, parseDateOnly } from '../utils/dateUtils';
-import type { OverrideType } from '../types';
+import type { DayClassification, OverrideType } from '../types';
 
 type CalendarView = 'year' | 'month' | 'week';
 
@@ -21,6 +21,18 @@ const MONTHS = [
 ];
 
 const WEEKDAYS_MON = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+// Text colours for the short phone labels in month cells (full pill
+// badges are used from the `sm` breakpoint up, where cells are wider).
+const MOBILE_LABEL_TEXT_CLASSES: Record<DayClassification, string> = {
+  standard_working: 'text-blue-600 dark:text-blue-300',
+  fun_friday: 'text-violet-600 dark:text-violet-300',
+  working_saturday: 'text-amber-600 dark:text-amber-400',
+  leave_saturday: 'text-emerald-600 dark:text-emerald-400',
+  sunday: 'text-green-600 dark:text-green-300',
+  custom_holiday: 'text-teal-600 dark:text-teal-300',
+  custom_working: 'text-orange-600 dark:text-orange-400',
+};
 
 export const CalendarPage: React.FC = () => {
   const navigate = useNavigate();
@@ -59,6 +71,14 @@ export const CalendarPage: React.FC = () => {
     () => calculateYearDaySummary(2027, overrides, settings),
     [overrides, settings]
   );
+
+  // Govt holidays were seeded as overrides labelled "(Govt Holiday…)" —
+  // count them separately from holidays the user added themselves.
+  const govtHolidayCount = useMemo(
+    () => overrides.filter((o) => o.label.includes('Govt Holiday')).length,
+    [overrides]
+  );
+  const yourHolidayCount = Math.max(0, yearSummary.customHolidays - govtHolidayCount);
 
   const openDayPlanner = (dateStr: string) => {
     navigate(`/planner/${dateStr}`);
@@ -137,7 +157,7 @@ export const CalendarPage: React.FC = () => {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">2027 Calendar</h1>
           <p className="text-sm text-[var(--text-muted)]">
-            Timezone: {settings.timezone} · Working Saturdays: {settings.workingSaturdays.join(', ')}
+            Working Saturdays in 2027: {settings.workingSaturdays.join(', ')} · Tap any date to plan that day
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -147,17 +167,17 @@ export const CalendarPage: React.FC = () => {
               setSelectedDate(activePlanningDate);
               setSelectedMonth(Number(activePlanningDate.slice(5, 7)));
             }}
-            className="rounded-xl border border-[var(--border-color)] px-3 py-2 text-xs font-medium hover:bg-[var(--bg-subtle)]"
+            className="min-h-[44px] rounded-xl border border-[var(--border-color)] px-4 py-2.5 text-sm font-medium hover:bg-[var(--bg-subtle)] sm:min-h-0 sm:px-3 sm:py-2 sm:text-xs"
           >
             Today
           </button>
-          <div className="inline-flex rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-1">
+          <div className="inline-flex flex-1 rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-1 sm:flex-none">
             {(['year', 'month', 'week'] as CalendarView[]).map((v) => (
               <button
                 key={v}
                 type="button"
                 onClick={() => setView(v)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold capitalize ${
+                className={`min-h-[40px] flex-1 rounded-lg px-3 py-2 text-sm font-semibold capitalize sm:min-h-0 sm:flex-none sm:py-1.5 sm:text-xs ${
                   view === v
                     ? 'bg-[#5146C7] text-white'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -170,33 +190,35 @@ export const CalendarPage: React.FC = () => {
         </div>
       </div>
 
-      {/* 2027 Summary Strip */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-6">
-        <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-3 text-xs">
-          <div className="text-[var(--text-muted)]">Total Days</div>
-          <div className="mt-0.5 text-lg font-bold">{yearSummary.totalDays}</div>
+      {/* 2027 Summary Strip — compact on phones so the calendar starts sooner */}
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-2.5 lg:grid-cols-7">
+        <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-2.5 text-xs sm:p-3">
+          <div className="font-medium leading-tight text-[var(--text-muted)]">Total Days</div>
+          <div className="mt-0.5 text-xl font-bold">{yearSummary.totalDays}</div>
         </div>
-        <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-3 text-xs">
-          <div className="text-[var(--text-muted)]">Working Sat</div>
-          <div className="mt-0.5 text-lg font-bold text-amber-600">{yearSummary.workingSaturdays}</div>
+        <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-2.5 text-xs sm:p-3">
+          <div className="font-medium leading-tight text-[var(--text-muted)]">Working Saturdays</div>
+          <div className="mt-0.5 text-xl font-bold text-amber-600">{yearSummary.workingSaturdays}</div>
         </div>
-        <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-3 text-xs">
-          <div className="text-[var(--text-muted)]">Leave Sat</div>
-          <div className="mt-0.5 text-lg font-bold text-emerald-600">{yearSummary.leaveSaturdays}</div>
+        <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-2.5 text-xs sm:p-3">
+          <div className="font-medium leading-tight text-[var(--text-muted)]">Leave Saturdays</div>
+          <div className="mt-0.5 text-xl font-bold text-emerald-600">{yearSummary.leaveSaturdays}</div>
         </div>
-        <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-3 text-xs">
-          <div className="text-[var(--text-muted)]">Fun Fridays</div>
-          <div className="mt-0.5 text-lg font-bold text-violet-600">{yearSummary.funFridays}</div>
+        <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-2.5 text-xs sm:p-3">
+          <div className="font-medium leading-tight text-[var(--text-muted)]">Fun Fridays</div>
+          <div className="mt-0.5 text-xl font-bold text-violet-600">{yearSummary.funFridays}</div>
         </div>
-        <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-3 text-xs">
-          <div className="text-[var(--text-muted)]">Custom Holidays</div>
-          <div className="mt-0.5 text-lg font-bold text-teal-600">{yearSummary.customHolidays}</div>
+        <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-2.5 text-xs sm:p-3">
+          <div className="font-medium leading-tight text-[var(--text-muted)]">Govt Holidays</div>
+          <div className="mt-0.5 text-xl font-bold text-rose-600">{govtHolidayCount}</div>
         </div>
-        <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-3 text-xs">
-          <div className="text-[var(--text-muted)]">Total Leave Days</div>
-          <div className="mt-0.5 text-lg font-bold text-emerald-600">
-            {yearSummary.totalPlannedLeaveDays}
-          </div>
+        <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-2.5 text-xs sm:p-3">
+          <div className="font-medium leading-tight text-[var(--text-muted)]">Your Holidays</div>
+          <div className="mt-0.5 text-xl font-bold text-teal-600">{yourHolidayCount}</div>
+        </div>
+        <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-2.5 text-xs sm:p-3">
+          <div className="font-medium leading-tight text-[var(--text-muted)]">Total Leave Days</div>
+          <div className="mt-0.5 text-xl font-bold text-emerald-600">{yearSummary.totalPlannedLeaveDays}</div>
         </div>
       </div>
 
@@ -240,7 +262,7 @@ export const CalendarPage: React.FC = () => {
                         type="button"
                         onClick={() => openDayPlanner(dateStr)}
                         title={`${formatDisplayDate(dateStr)} — ${meta.label}`}
-                        className={`flex h-7 items-center justify-center rounded-md text-[11px] font-medium transition-transform hover:scale-105 ${meta.badgeClass}`}
+                        className={`flex h-9 items-center justify-center rounded-md text-xs font-medium transition-transform hover:scale-105 sm:h-7 sm:text-[11px] ${meta.badgeClass}`}
                       >
                         {dayNum}
                       </button>
@@ -255,12 +277,12 @@ export const CalendarPage: React.FC = () => {
 
       {/* MONTH VIEW */}
       {view === 'month' && (
-        <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-4 shadow-sm">
+        <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-2.5 shadow-sm sm:p-4">
           <div className="mb-4 flex items-center justify-between">
             <button
               type="button"
               onClick={() => setSelectedMonth((m) => (m > 1 ? m - 1 : 12))}
-              className="rounded-lg p-1.5 hover:bg-[var(--bg-subtle)]"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg hover:bg-[var(--bg-subtle)]"
               aria-label="Previous month"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -272,14 +294,17 @@ export const CalendarPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setSelectedMonth((m) => (m < 12 ? m + 1 : 1))}
-              className="rounded-lg p-1.5 hover:bg-[var(--bg-subtle)]"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg hover:bg-[var(--bg-subtle)]"
               aria-label="Next month"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="grid grid-cols-7 gap-2 text-center text-xs font-semibold text-[var(--text-muted)]">
+          <p className="mb-2 text-xs text-[var(--text-muted)] sm:hidden">
+            Tap a date to open that day&apos;s planner. Use the pencil button to mark a holiday or leave.
+          </p>
+          <div className="grid grid-cols-7 gap-1.5 text-center text-xs font-semibold text-[var(--text-muted)] sm:gap-2">
             {WEEKDAYS_MON.map((w) => (
               <div key={w} className="py-1">
                 {w}
@@ -287,9 +312,9 @@ export const CalendarPage: React.FC = () => {
             ))}
           </div>
 
-          <div className="mt-1 grid grid-cols-7 gap-2">
+          <div className="mt-1 grid grid-cols-7 gap-1.5 sm:gap-2">
             {buildMonthGrid(selectedMonth).map((dateStr, idx) => {
-              if (!dateStr) return <div key={`m-empty-${idx}`} className="min-h-[82px]" />;
+              if (!dateStr) return <div key={`m-empty-${idx}`} className="min-h-[88px] sm:min-h-[82px]" />;
               const cls = classifyDate(dateStr, overridesMap, settings);
               const meta = getClassificationMeta(cls);
               const override = overridesMap.get(dateStr);
@@ -298,7 +323,7 @@ export const CalendarPage: React.FC = () => {
               return (
                 <div
                   key={dateStr}
-                  className={`flex min-h-[82px] flex-col justify-between rounded-xl border p-2 text-xs transition-colors ${
+                  className={`flex min-h-[88px] flex-col justify-start gap-1 rounded-xl border p-1.5 text-xs transition-colors sm:min-h-[82px] sm:justify-between sm:gap-0 sm:p-2 ${
                     dateStr === activePlanningDate
                       ? 'border-[#5146C7] ring-1 ring-[#5146C7]'
                       : 'border-[var(--border-color)]'
@@ -308,25 +333,26 @@ export const CalendarPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => openDayPlanner(dateStr)}
-                      className="font-bold hover:text-[#5146C7]"
+                      className="inline-flex min-h-[30px] flex-1 items-center justify-center rounded-md text-base font-bold hover:text-[#5146C7] sm:min-h-0 sm:flex-none sm:justify-start sm:text-xs"
+                      aria-label={`Open planner for ${dateStr}`}
                     >
                       {Number(dateStr.slice(8, 10))}
                     </button>
-                    <div className="flex gap-0.5">
+                    <div className="hidden items-center gap-0.5 sm:flex">
                       <button
                         type="button"
                         onClick={() => openOverrideModal(dateStr)}
-                        title="Override day type / holiday"
-                        className="rounded p-0.5 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
-                        aria-label={`Override ${dateStr}`}
+                        title="Mark holiday / leave"
+                        className="inline-flex min-h-[30px] min-w-[30px] items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] sm:min-h-0 sm:min-w-0 sm:p-0.5"
+                        aria-label={`Mark holiday or leave on ${dateStr}`}
                       >
-                        <Edit3 className="h-3 w-3" />
+                        <Edit3 className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
                       </button>
                       <button
                         type="button"
                         onClick={() => setQuickTaskDate(dateStr)}
                         title="Quick add task"
-                        className="rounded p-0.5 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]"
+                        className="hidden min-h-[28px] min-w-[28px] items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] sm:inline-flex sm:min-h-0 sm:min-w-0 sm:p-0.5"
                         aria-label={`Add task on ${dateStr}`}
                       >
                         <Plus className="h-3 w-3" />
@@ -337,16 +363,32 @@ export const CalendarPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openDayPlanner(dateStr)}
-                    className="mt-1 text-left space-y-1"
+                    className="mt-0.5 w-full space-y-1 text-center sm:mt-1 sm:text-left"
                   >
-                    <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold ${meta.badgeClass}`}>
+                    <span className={`hidden rounded px-1.5 py-0.5 text-[10px] font-semibold leading-tight sm:inline-block ${meta.badgeClass}`}>
                       {override ? override.label : meta.shortLabel}
+                    </span>
+                    {/* Phones: short coloured label (full names would overflow a 41px cell) */}
+                    <span
+                      className={`block max-w-full truncate text-[10px] font-bold leading-tight sm:hidden ${MOBILE_LABEL_TEXT_CLASSES[cls]}`}
+                    >
+                      {override ? override.label.replace(/\s*\(Govt Holiday[^)]*\)\s*$/, '') : meta.shortLabel}
                     </span>
                     {taskCount > 0 && (
                       <div className="text-[10px] text-[var(--text-muted)]">
                         {taskCount} task{taskCount > 1 ? 's' : ''}
                       </div>
                     )}
+                  </button>
+                  {/* Phones: pencil gets its own full-width row at the cell bottom */}
+                  <button
+                    type="button"
+                    onClick={() => openOverrideModal(dateStr)}
+                    title="Mark holiday / leave"
+                    className="mt-auto inline-flex min-h-[28px] w-full shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] sm:hidden"
+                    aria-label={`Mark holiday or leave on ${dateStr}`}
+                  >
+                    <Edit3 className="h-4 w-4" />
                   </button>
                 </div>
               );
@@ -362,7 +404,7 @@ export const CalendarPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setSelectedDate(addDaysToDateOnly(selectedDate, -7))}
-              className="rounded-lg p-1.5 hover:bg-[var(--bg-subtle)]"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg hover:bg-[var(--bg-subtle)]"
               aria-label="Previous week"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -373,7 +415,7 @@ export const CalendarPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setSelectedDate(addDaysToDateOnly(selectedDate, 7))}
-              className="rounded-lg p-1.5 hover:bg-[var(--bg-subtle)]"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg hover:bg-[var(--bg-subtle)]"
               aria-label="Next week"
             >
               <ChevronRight className="h-4 w-4" />

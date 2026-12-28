@@ -28,15 +28,97 @@
   box-sizing: border-box;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 html,
 body {
   margin: 0;
   padding: 0;
+  /* Stop the whole page from scrolling sideways on phones.
+     Wide tables still scroll inside their own box (see .table-scroll). */
+  overflow-x: clip;
   background-color: var(--bg-app);
   color: var(--text-primary);
   font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  /* App-like feel: no grey flash on tap, no double-tap zoom delay. */
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+#root {
+  min-height: 100dvh;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Streak Tree: gentle sway + milestone glow (kept subtle on purpose). */
+@keyframes tree-sway {
+  from {
+    transform: rotate(-1.1deg);
+  }
+  to {
+    transform: rotate(1.2deg);
+  }
+}
+.tree-sway {
+  animation: tree-sway 5.5s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+@keyframes tree-glow-pulse {
+  0%,
+  100% {
+    opacity: 0.12;
+  }
+  50% {
+    opacity: 0.26;
+  }
+}
+.tree-glow {
+  animation: tree-glow-pulse 2.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tree-sway,
+  .tree-glow {
+    animation: none;
+  }
+}
+
+/* Horizontally scrollable table wrapper (used on Finance & Habits).
+   Scrolls only sideways inside the card, never drags the page with it. */
+.table-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+@media (max-width: 639px) {
+  /* Phone typing fields: 16px text stops phones from zooming in on tap,
+     and a 44px height makes every field easy to tap. */
+  input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  /* Smallest labels get a readability bump on phones only. */
+  .text-\[10px\] {
+    font-size: 11px;
+    line-height: 1.35;
+  }
+  .text-\[11px\] {
+    font-size: 12px;
+    line-height: 1.4;
+  }
 }
 
 /* Custom subtle scrollbars */

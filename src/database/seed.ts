@@ -1,4 +1,5 @@
 import { db } from './db';
+import { GOVT_HOLIDAYS_2027 } from './govtHolidays2027';
 import type {
   AnnualVision,
   AppSettings,
@@ -45,7 +46,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   sleepTargetHours: 7,
   wakeUpTime: '05:30',
   bedtime: '22:30',
-  workingSaturdays: [1, 3],
+  workingSaturdays: [1, 3, 5],
   fridayLeisureStart: '20:00',
   fridayBedtime: '23:30',
   activeGoalLimit: 3,
@@ -792,4 +793,69 @@ export async function seedDatabaseIfNeeded(): Promise<void> {
   );
 
   await seedPhase2To4IfNeeded();
+}
+
+/**
+ * One-time (owner-approved Dec 2026): the Saturday rule changed from
+ * "1st & 3rd working" to "odd Saturdays working (1st, 3rd, 5th)".
+ * Fresh installs get [1, 3, 5] from DEFAULT_SETTINGS above. For an
+ * existing install whose setting is still exactly the old default
+ * [1, 3], update it once. A localStorage flag makes sure a later
+ * manual change back to [1, 3] in Settings is never flipped again.
+ */
+export async function applySaturdayRuleMigration(): Promise<void> {
+  const FLAG = 'sm2027-saturday-odd-rule-v1';
+  try {
+    if (localStorage.getItem(FLAG)) return;
+  } catch {
+    return;
+  }
+  const settings = await db.settings.get('default');
+  if (settings) {
+    const sorted = [...settings.workingSaturdays].sort((a, b) => a - b);
+    if (JSON.stringify(sorted) === '[1,3]') {
+      await db.settings.update('default', {
+        workingSaturdays: [1, 3, 5],
+        updatedAt: nowIso(),
+      });
+    }
+  }
+  try {
+    localStorage.setItem(FLAG, '1');
+  } catch {
+    // Flag unavailable (private mode): the [1,3] check above is
+    // one-shot by itself, because afterwards the value is [1,3,5].
+  }
+}
+
+/**
+ * Adds the merged Central + Tamil Nadu government holidays for 2027
+ * as calendar holidays, once. Dates the user has already overridden
+ * themselves are left untouched, and deleting a govt holiday later
+ * will not bring it back (localStorage flag).
+ */
+export async function seedGovtHolidays2027IfNeeded(): Promise<void> {
+  const FLAG = 'sm2027-govt-holidays-2027-v1';
+  try {
+    if (localStorage.getItem(FLAG)) return;
+  } catch {
+    return;
+  }
+  for (const holiday of GOVT_HOLIDAYS_2027) {
+    const existing = await db.calendarOverrides.get(holiday.date);
+    if (!existing) {
+      await db.calendarOverrides.add({
+        date: holiday.date,
+        overrideType: 'holiday',
+        label: `${holiday.label} (Govt Holiday${holiday.tentative ? ', tentative' : ''})`,
+        notes: 'Central Govt + Tamil Nadu Govt holiday list 2027',
+      });
+    }
+  }
+  try {
+    localStorage.setItem(FLAG, '1');
+  } catch {
+    // Without the flag this simply re-checks each launch and finds
+    // every date already overridden, so it stays a no-op.
+  }
 }

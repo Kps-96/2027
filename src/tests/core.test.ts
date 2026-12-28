@@ -8,7 +8,14 @@ import {
 import { calculateDailyConsistency, calculateHabitStats } from '../services/habitService';
 import { validateBackupJson } from '../services/backupService';
 import { getDurationMinutes } from '../utils/dateUtils';
-import type { CalendarOverride, Habit, HabitEntry, TimeBlock } from '../types';
+import {
+  STREAK_MILESTONES,
+  computeStreak,
+  getCompletedDayDates,
+  getTreeStage,
+} from '../services/streakService';
+import { GOVT_HOLIDAYS_2027 } from '../database/govtHolidays2027';
+import type { CalendarOverride, DailyPlan, Habit, HabitEntry, TaskItem, TimeBlock } from '../types';
 
 describe('2027 Day Classification & Saturday Rotation', () => {
   it('calculates Saturday occurrence within month accurately', () => {
@@ -185,5 +192,133 @@ describe('Backup Validation', () => {
       })
     );
     expect(invalidRes.valid).toBe(false);
+  });
+});
+
+describe('Daily Streak & Tree Growth (owner rule: priority set + Top-3 task completed)', () => {
+  const makePlan = (date: string, mainPriority = 'Main thing'): DailyPlan => ({
+    date,
+    mode: 'normal',
+    mainPriority,
+    actualSleepHours: null,
+    bedtime: '22:30',
+    wakeUpTime: '05:30',
+    exerciseMinutes: null,
+    examPrepMinutes: null,
+    techLearningMinutes: null,
+    freelanceMinutes: null,
+    screenTimeMinutes: null,
+    gamingMinutes: null,
+    mood: null,
+    energyLevel: null,
+    dailyReflection: '',
+    tomorrowPriority: '',
+    updatedAt: '',
+  });
+
+  const makeTask = (id: string, scheduledDate: string, overrides: Partial<TaskItem> = {}): TaskItem => ({
+    id,
+    title: 'Task',
+    description: '',
+    category: 'Test',
+    priority: 'medium',
+    isTopThree: true,
+    scheduledDate,
+    estimatedMinutes: 30,
+    status: 'completed',
+    recurrence: 'none',
+    notes: '',
+    createdAt: '',
+    updatedAt: '',
+    ...overrides,
+  });
+
+  it('counts a day only when priority is set AND a Top-3 task is completed', () => {
+    const plans = [
+      makePlan('2027-01-01'),
+      makePlan('2027-01-02', '   '),
+      makePlan('2027-01-03'),
+      makePlan('2027-01-04'),
+    ];
+    const tasks = [
+      makeTask('t1', '2027-01-01'),
+      makeTask('t2', '2027-01-02'),
+      makeTask('t3', '2027-01-03', { isTopThree: false }),
+      makeTask('t4', '2027-01-04', { status: 'planned' }),
+    ];
+    expect(getCompletedDayDates(plans, tasks)).toEqual(['2027-01-01']);
+  });
+
+  it('never double-counts multiple completions on the same day', () => {
+    const plans = [makePlan('2027-01-01')];
+    const tasks = [makeTask('t1', '2027-01-01'), makeTask('t2', '2027-01-01')];
+    const summary = computeStreak(getCompletedDayDates(plans, tasks), '2027-01-01');
+    expect(summary.totalCompletedDays).toBe(1);
+    expect(summary.currentStreak).toBe(1);
+  });
+
+  it('counts consecutive days including today and grows the stage', () => {
+    const summary = computeStreak(['2027-01-01', '2027-01-02', '2027-01-03'], '2027-01-03');
+    expect(summary.currentStreak).toBe(3);
+    expect(summary.longestStreak).toBe(3);
+    expect(summary.isTodayCompleted).toBe(true);
+    expect(summary.streakAlive).toBe(true);
+    expect(summary.stage.name).toBe('Sprout');
+  });
+
+  it('keeps yesterday-anchored streak alive while today is still pending', () => {
+    const summary = computeStreak(['2027-01-01', '2027-01-02'], '2027-01-03');
+    expect(summary.currentStreak).toBe(2);
+    expect(summary.streakAlive).toBe(true);
+    expect(summary.isTodayCompleted).toBe(false);
+  });
+
+  it('resets the current streak after a fully missed day but preserves the longest', () => {
+    const summary = computeStreak(
+      ['2027-01-01', '2027-01-02', '2027-01-03', '2027-01-06', '2027-01-07'],
+      '2027-01-09'
+    );
+    expect(summary.currentStreak).toBe(0);
+    expect(summary.longestStreak).toBe(3);
+    expect(summary.lastCompletedDate).toBe('2027-01-07');
+  });
+
+  it('counts future preview days (2027 planning while real today is in 2026)', () => {
+    const week = ['2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07'];
+    const summary = computeStreak(week, '2026-12-28');
+    expect(summary.currentStreak).toBe(7);
+    expect(summary.stage.name).toBe('Young Plant');
+  });
+
+  it('maps streak lengths to the six tree stages and spec milestones', () => {
+    expect(getTreeStage(0).name).toBe('Seed');
+    expect(getTreeStage(1).name).toBe('Seed');
+    expect(getTreeStage(2).name).toBe('Sprout');
+    expect(getTreeStage(7).name).toBe('Young Plant');
+    expect(getTreeStage(15).name).toBe('Growing Tree');
+    expect(getTreeStage(30).name).toBe('Mature Tree');
+    expect(getTreeStage(60).name).toBe('Flourishing Tree');
+    expect(STREAK_MILESTONES.map((m) => m.days)).toEqual([1, 3, 7, 15, 30, 60, 100]);
+  });
+});
+
+describe('Odd Saturday Rule & Govt Holidays 2027', () => {
+  it('treats the 5th Saturday as working under the odd-Saturday rule', () => {
+    const summary = calculateYearDaySummary(2027, [], { workingSaturdays: [1, 3, 5] });
+    expect(summary.workingSaturdays).toBe(28);
+    expect(summary.leaveSaturdays).toBe(24);
+    expect(classifyDate('2027-01-30', new Map(), { workingSaturdays: [1, 3, 5] })).toBe('working_saturday');
+    expect(classifyDate('2027-01-30', new Map(), { workingSaturdays: [1, 3] })).toBe('leave_saturday');
+  });
+
+  it('ships a clean merged Central + Tamil Nadu holiday list', () => {
+    expect(GOVT_HOLIDAYS_2027).toHaveLength(27);
+    const dates = GOVT_HOLIDAYS_2027.map((h) => h.date);
+    expect(new Set(dates).size).toBe(dates.length);
+    expect([...dates].sort()).toEqual(dates);
+    for (const date of dates) expect(date).toMatch(/^2027-\d{2}-\d{2}$/);
+    expect(GOVT_HOLIDAYS_2027.find((h) => h.date === '2027-01-26')?.label).toContain('Republic Day');
+    expect(GOVT_HOLIDAYS_2027.find((h) => h.date === '2027-01-15')?.label).toContain('Pongal');
+    expect(GOVT_HOLIDAYS_2027.find((h) => h.date === '2027-10-28')?.label).toContain('Deepavali');
   });
 });

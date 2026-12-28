@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppProvider, useApp } from './context/AppContext';
 import { AppLayout } from './components/layout/AppLayout';
+import { TreeLogo } from './components/ui/TreeLogo';
 import { DashboardPage } from './pages/DashboardPage';
 import { CalendarPage } from './pages/CalendarPage';
 import { DailyPlannerPage } from './pages/DailyPlannerPage';
@@ -21,13 +22,16 @@ import { FreelancePage } from './pages/FreelancePage';
 import { HealthPage } from './pages/HealthPage';
 import { JournalPage } from './pages/JournalPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
+import { StreakTreePage } from './pages/StreakTreePage';
+import { SchedulePage } from './pages/SchedulePage';
 
 const AppRoutes: React.FC = () => {
   const { isReady } = useApp();
 
   if (!isReady) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[var(--bg-app)] text-sm text-[var(--text-muted)]">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[var(--bg-app)] text-sm text-[var(--text-muted)]">
+        <TreeLogo className="h-16 w-auto" />
         Initializing Stream Maintainer 2027...
       </div>
     );
@@ -40,6 +44,8 @@ const AppRoutes: React.FC = () => {
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/planner" element={<DailyPlannerPage />} />
         <Route path="/planner/:date" element={<DailyPlannerPage />} />
+        <Route path="/schedule" element={<SchedulePage />} />
+        <Route path="/streak-tree" element={<StreakTreePage />} />
         <Route path="/vision" element={<VisionPage />} />
         <Route path="/missions" element={<MissionsPage />} />
         <Route path="/goals" element={<GoalsPage />} />

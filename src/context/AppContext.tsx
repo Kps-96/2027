@@ -1,7 +1,13 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../database/db';
-import { DEFAULT_SETTINGS, seedDatabaseIfNeeded, seedPhase2To4IfNeeded } from '../database/seed';
+import {
+  DEFAULT_SETTINGS,
+  applySaturdayRuleMigration,
+  seedDatabaseIfNeeded,
+  seedGovtHolidays2027IfNeeded,
+  seedPhase2To4IfNeeded,
+} from '../database/seed';
 import type { AppSettings, ThemePreference } from '../types';
 import { getDefault2027Date, getTodayInTimezone } from '../utils/dateUtils';
 
@@ -22,6 +28,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     seedDatabaseIfNeeded()
       .then(() => seedPhase2To4IfNeeded())
+      .then(() => seedGovtHolidays2027IfNeeded())
+      .then(() => applySaturdayRuleMigration())
       .then(() => setIsReady(true))
       .catch((err) => {
         console.error('Database initialization failed:', err);
