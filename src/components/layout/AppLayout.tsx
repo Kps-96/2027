@@ -20,7 +20,6 @@ import {
   ListChecks,
   Menu,
   Moon,
-  NotebookPen,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
@@ -74,7 +73,6 @@ const NAV_GROUPS = [
     items: [
       { to: '/finance', label: 'Finance', desc: 'Money in, money out, savings', icon: Wallet },
       { to: '/health', label: 'Health', desc: 'Sleep, exercise and wellness', icon: HeartPulse },
-      { to: '/journal', label: 'Journal', desc: 'Your daily diary and notes', icon: NotebookPen },
     ],
   },
   {
@@ -260,12 +258,9 @@ export const AppLayout: React.FC = () => {
           <div className="fixed inset-0 bg-black/50" onClick={() => setMobileOpen(false)} />
           <aside className="relative z-50 flex w-[85vw] max-w-[320px] flex-col bg-[var(--bg-surface)] shadow-xl">
             <div className="flex items-center justify-between border-b border-[var(--border-color)] px-4 py-3">
-              <div className="flex items-center gap-2.5">
-                <TreeLogo className="h-8 w-auto shrink-0" />
-                <div>
-                  <div className="text-[15px] font-bold">All sections</div>
-                  <div className="text-xs text-[var(--text-muted)]">Tap a section to open it</div>
-                </div>
+              <div>
+                <div className="text-[15px] font-bold">All sections</div>
+                <div className="text-xs text-[var(--text-muted)]">Tap a section to open it</div>
               </div>
               <button
                 type="button"

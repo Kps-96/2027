@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Edit3, Plus } from 'lucide-react';
 import { db } from '../database/db';
 import { useApp } from '../context/AppContext';
@@ -11,7 +11,7 @@ import {
   getClassificationMeta,
 } from '../services/scheduleService';
 import { addDaysToDateOnly, formatDateOnly, formatDisplayDate, generateId, parseDateOnly } from '../utils/dateUtils';
-import type { DayClassification, OverrideType } from '../types';
+import type { OverrideType } from '../types';
 
 type CalendarView = 'year' | 'month' | 'week';
 
@@ -22,20 +22,9 @@ const MONTHS = [
 
 const WEEKDAYS_MON = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-// Text colours for the short phone labels in month cells (full pill
-// badges are used from the `sm` breakpoint up, where cells are wider).
-const MOBILE_LABEL_TEXT_CLASSES: Record<DayClassification, string> = {
-  standard_working: 'text-blue-600 dark:text-blue-300',
-  fun_friday: 'text-violet-600 dark:text-violet-300',
-  working_saturday: 'text-amber-600 dark:text-amber-400',
-  leave_saturday: 'text-emerald-600 dark:text-emerald-400',
-  sunday: 'text-green-600 dark:text-green-300',
-  custom_holiday: 'text-teal-600 dark:text-teal-300',
-  custom_working: 'text-orange-600 dark:text-orange-400',
-};
-
 export const CalendarPage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { settings, activePlanningDate } = useApp();
 
   const overrides = useLiveQuery(() => db.calendarOverrides.toArray(), []) ?? [];
@@ -90,6 +79,20 @@ export const CalendarPage: React.FC = () => {
     setOverrideType(existing?.overrideType ?? 'holiday');
     setOverrideLabel(existing?.label ?? '');
   };
+
+  // The Daily Planner links here with ?day=YYYY-MM-DD ("Mark holiday / leave")
+  // so phones do not need a tiny pencil button inside every calendar cell.
+  useEffect(() => {
+    const day = searchParams.get('day');
+    if (day && /^\d{4}-\d{2}-\d{2}$/.test(day)) {
+      setView('month');
+      setSelectedMonth(Number(day.slice(5, 7)));
+      openOverrideModal(day);
+    }
+    // openOverrideModal reads the latest overridesMap; re-running only
+    // when the link param arrives is the intended behaviour.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   const saveOverride = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -277,7 +280,7 @@ export const CalendarPage: React.FC = () => {
 
       {/* MONTH VIEW */}
       {view === 'month' && (
-        <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-2.5 shadow-sm sm:p-4">
+        <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-2 shadow-sm sm:p-4">
           <div className="mb-4 flex items-center justify-between">
             <button
               type="button"
@@ -302,7 +305,8 @@ export const CalendarPage: React.FC = () => {
           </div>
 
           <p className="mb-2 text-xs text-[var(--text-muted)] sm:hidden">
-            Tap a date to open that day&apos;s planner. Use the pencil button to mark a holiday or leave.
+            Tap a date to open its planner. The coloured dot under a date shows its day type (see legend
+            below) — holidays and leave are marked inside the Daily Planner.
           </p>
           <div className="grid grid-cols-7 gap-1.5 text-center text-xs font-semibold text-[var(--text-muted)] sm:gap-2">
             {WEEKDAYS_MON.map((w) => (
@@ -314,7 +318,7 @@ export const CalendarPage: React.FC = () => {
 
           <div className="mt-1 grid grid-cols-7 gap-1.5 sm:gap-2">
             {buildMonthGrid(selectedMonth).map((dateStr, idx) => {
-              if (!dateStr) return <div key={`m-empty-${idx}`} className="min-h-[88px] sm:min-h-[82px]" />;
+              if (!dateStr) return <div key={`m-empty-${idx}`} className="min-h-[56px] sm:min-h-[82px]" />;
               const cls = classifyDate(dateStr, overridesMap, settings);
               const meta = getClassificationMeta(cls);
               const override = overridesMap.get(dateStr);
@@ -323,17 +327,21 @@ export const CalendarPage: React.FC = () => {
               return (
                 <div
                   key={dateStr}
-                  className={`flex min-h-[88px] flex-col justify-start gap-1 rounded-xl border p-1.5 text-xs transition-colors sm:min-h-[82px] sm:justify-between sm:gap-0 sm:p-2 ${
+                  className={`flex min-h-[56px] flex-col justify-start gap-1 rounded-xl border p-1.5 text-xs transition-colors sm:min-h-[82px] sm:justify-between sm:gap-0 sm:p-2 ${
                     dateStr === activePlanningDate
                       ? 'border-[#5146C7] ring-1 ring-[#5146C7]'
                       : 'border-[var(--border-color)]'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1">
+                  <div className="flex items-center justify-center gap-1 sm:justify-between">
                     <button
                       type="button"
                       onClick={() => openDayPlanner(dateStr)}
-                      className="inline-flex min-h-[30px] flex-1 items-center justify-center rounded-md text-base font-bold hover:text-[#5146C7] sm:min-h-0 sm:flex-none sm:justify-start sm:text-xs"
+                      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-base font-bold hover:text-[#5146C7] sm:h-auto sm:w-auto sm:min-h-0 sm:rounded-md sm:text-xs ${
+                        dateStr === activePlanningDate
+                          ? 'bg-[#5146C7] text-white sm:bg-transparent sm:text-inherit'
+                          : ''
+                      }`}
                       aria-label={`Open planner for ${dateStr}`}
                     >
                       {Number(dateStr.slice(8, 10))}
@@ -368,31 +376,30 @@ export const CalendarPage: React.FC = () => {
                     <span className={`hidden rounded px-1.5 py-0.5 text-[10px] font-semibold leading-tight sm:inline-block ${meta.badgeClass}`}>
                       {override ? override.label : meta.shortLabel}
                     </span>
-                    {/* Phones: short coloured label (full names would overflow a 41px cell) */}
-                    <span
-                      className={`block max-w-full truncate text-[10px] font-bold leading-tight sm:hidden ${MOBILE_LABEL_TEXT_CLASSES[cls]}`}
-                    >
-                      {override ? override.label.replace(/\s*\(Govt Holiday[^)]*\)\s*$/, '') : meta.shortLabel}
+                    {/* Phones: clean dots — day-type colour, plus purple when tasks exist */}
+                    <span className="flex items-center justify-center gap-1.5 sm:hidden" aria-hidden="true">
+                      <span className={`h-2 w-2 rounded-full ${meta.dotClass}`} />
+                      {taskCount > 0 && <span className="h-2 w-2 rounded-full bg-[#5146C7]" />}
                     </span>
                     {taskCount > 0 && (
-                      <div className="text-[10px] text-[var(--text-muted)]">
+                      <div className="hidden text-[10px] text-[var(--text-muted)] sm:block">
                         {taskCount} task{taskCount > 1 ? 's' : ''}
                       </div>
                     )}
                   </button>
-                  {/* Phones: pencil gets its own full-width row at the cell bottom */}
-                  <button
-                    type="button"
-                    onClick={() => openOverrideModal(dateStr)}
-                    title="Mark holiday / leave"
-                    className="mt-auto inline-flex min-h-[28px] w-full shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] sm:hidden"
-                    aria-label={`Mark holiday or leave on ${dateStr}`}
-                  >
-                    <Edit3 className="h-4 w-4" />
-                  </button>
                 </div>
               );
             })}
+          </div>
+
+          {/* Phone legend for the month dots */}
+          <div className="mt-3 flex flex-wrap gap-x-3.5 gap-y-1.5 border-t border-[var(--border-color)] pt-3 text-[10px] font-medium text-[var(--text-muted)] sm:hidden">
+            <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-blue-500" /> Working</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-amber-500" /> Working Sat</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-emerald-500" /> Leave Sat · Sunday</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-violet-500" /> Fun Friday</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-teal-500" /> Holiday</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#5146C7]" /> Has tasks</span>
           </div>
         </div>
       )}

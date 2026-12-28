@@ -20,7 +20,6 @@ import { WeeklyReviewPage } from './pages/WeeklyReviewPage';
 import { FinancePage } from './pages/FinancePage';
 import { FreelancePage } from './pages/FreelancePage';
 import { HealthPage } from './pages/HealthPage';
-import { JournalPage } from './pages/JournalPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
 import { StreakTreePage } from './pages/StreakTreePage';
 import { SchedulePage } from './pages/SchedulePage';
@@ -59,7 +58,6 @@ const AppRoutes: React.FC = () => {
         <Route path="/freelancing" element={<FreelancePage />} />
         <Route path="/finance" element={<FinancePage />} />
         <Route path="/health" element={<HealthPage />} />
-        <Route path="/journal" element={<JournalPage />} />
         <Route path="/analytics" element={<AnalyticsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

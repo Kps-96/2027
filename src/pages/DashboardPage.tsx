@@ -19,7 +19,6 @@ import {
   HeartPulse,
   Laptop,
   ListChecks,
-  NotebookPen,
   Settings,
   Sprout,
   Target,
@@ -67,7 +66,6 @@ const QUICK_ACCESS: Array<{ to: string; label: string; desc: string; icon: Lucid
   { to: '/freelancing', label: 'Freelancing', desc: 'Lo-Velora client work', icon: Briefcase },
   { to: '/finance', label: 'Finance', desc: 'Money in, money out, savings', icon: Wallet },
   { to: '/health', label: 'Health', desc: 'Sleep, exercise and wellness', icon: HeartPulse },
-  { to: '/journal', label: 'Journal', desc: 'Your daily diary and notes', icon: NotebookPen },
   { to: '/analytics', label: 'Analytics', desc: 'Charts of your year', icon: BarChart3 },
   { to: '/settings', label: 'Settings & Backup', desc: 'Theme, timings and backup', icon: Settings },
 ];

@@ -1,5 +1,23 @@
 # Build Log — Stream Maintainer 2027
 
+## 2026-12-28 — Follow-up fixes (owner browser comments)
+- Removed the tree logo from the phone menu drawer header (owner: "remove this
+  logo"); the phone header already shows only the streak count chip. Sidebar
+  brand logo, loading screen and favicon unchanged.
+- Removed the Journal page entirely (route, nav item, dashboard tile, page
+  file deleted). Existing journal entries in IndexedDB/backup format are
+  untouched and simply no longer have a UI.
+- Calendar month view redesigned for phones (owner: "still not good, redesign"):
+  clean circle dates (filled purple for the active day), one coloured dot per
+  day type plus a purple dot when tasks exist, no per-cell pencil/labels, and
+  a dot legend under the grid. Holiday/leave marking on phones moved into the
+  Daily Planner via a "Mark holiday / leave" button that opens the existing
+  calendar override dialog for that date (`/calendar?day=YYYY-MM-DD`, handled
+  in `CalendarPage`). Laptop month view keeps full pill badges + edit buttons.
+- QA: build passes, 19/19 tests pass; phone screenshots verified for menu
+  (no logo, no Journal), redesigned calendar month (Jan 30 amber Working-Sat
+  dot, Jan 1 teal holiday dot, legend visible) and planner header button.
+
 ## 2026-12-28 — Gamified Streak Growth System + calendar/dashboard fixes
 
 ### Decisions taken by the owner (asked before implementing)

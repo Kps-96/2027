@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   BedDouble,
   CalendarPlus,
+  CalendarX,
   Check,
   CheckCircle2,
   ChevronLeft,
@@ -370,6 +371,15 @@ export const DailyPlannerPage: React.FC = () => {
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            onClick={() => navigate(`/calendar?day=${currentDate}`)}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm font-medium hover:bg-[var(--bg-subtle)] sm:min-h-0 sm:py-2 sm:text-xs"
+            title="Open the calendar dialog for this day (holiday, leave, custom working day)"
+          >
+            <CalendarX className="h-4 w-4 shrink-0" />
+            Mark holiday / leave
+          </button>
         </div>
       </div>
 
