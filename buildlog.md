@@ -1,5 +1,22 @@
 # Build Log — Stream Maintainer 2027
 
+## 2026-12-29 — Bucket List form fix (selects + date picker on phones)
+- Owner reported on the Vercel deployment that the Priority and Status
+  dropdowns in the Bucket List form did nothing when tapped, and the Target
+  Date picker did not open on smaller devices. The controlled-select state
+  logic and option values checked out against the types, so the failure was
+  the native OS picker interaction on the owner's phone/browser.
+- Fix: replaced both native `<select>` elements with tap-friendly option
+  chips (radio buttons, 44px on phones) writing the exact same state values
+  (`must_have/important/optional/future`, buying/general status sets), and
+  gave the Target Date field an explicit calendar button that calls
+  `showPicker()` (focus fallback). Form footer buttons are now full-width
+  48px on phones. No data-model or save-logic changes.
+- QA: build passes, 19/19 tests pass. Phone-size browser test (throwaway
+  profile): tapped Future + Saving chips (aria-checked confirmed), set title
+  "Verification chair" and date 2027-06-15, saved — IndexedDB record read
+  back as `{ priority: 'future', status: 'saving', targetDate: '2027-06-15' }`.
+
 ## 2026-12-28 — Follow-up fixes (owner browser comments)
 - Removed the tree logo from the phone menu drawer header (owner: "remove this
   logo"); the phone header already shows only the streak count chip. Sidebar

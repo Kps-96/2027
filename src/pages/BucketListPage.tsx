@@ -1,10 +1,37 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Edit3, HeartPulse, ListChecks, Plus, ShoppingBag, Sparkles, ShieldAlert, Trash2 } from 'lucide-react';
+import { CalendarDays, Edit3, HeartPulse, ListChecks, Plus, ShoppingBag, Sparkles, ShieldAlert, Trash2 } from 'lucide-react';
 import { db } from '../database/db';
 import { ConfirmDialog, Modal } from '../components/ui/Modal';
 import { formatINR, generateId } from '../utils/dateUtils';
 import type { BucketCategory, BucketItem, PurchasePriority } from '../types';
+
+// Option chips replace native <select> dropdowns: native pickers were
+// reported not responding on the owner's phone, while tap buttons work
+// everywhere. Values stored in the database are unchanged.
+const PRIORITY_OPTIONS: Array<{ value: PurchasePriority; label: string }> = [
+  { value: 'must_have', label: 'Must have' },
+  { value: 'important', label: 'Important' },
+  { value: 'optional', label: 'Optional' },
+  { value: 'future', label: 'Future' },
+];
+
+const BUYING_STATUS_OPTIONS: Array<{ value: BucketItem['status']; label: string }> = [
+  { value: 'researching', label: 'Researching' },
+  { value: 'planned', label: 'Planned' },
+  { value: 'saving', label: 'Saving' },
+  { value: 'ready_to_purchase', label: 'Ready to purchase' },
+  { value: 'purchased', label: 'Purchased' },
+  { value: 'postponed', label: 'Postponed' },
+];
+
+const GENERAL_STATUS_OPTIONS: Array<{ value: BucketItem['status']; label: string }> = [
+  { value: 'not_started', label: 'Not started' },
+  { value: 'in_progress', label: 'In progress' },
+  { value: 'ongoing', label: 'Ongoing' },
+  { value: 'completed', label: 'Completed' },
+  { value: 'postponed', label: 'Postponed' },
+];
 
 const TABS: Array<{ id: BucketCategory; label: string; icon: React.ElementType }> = [
   { id: 'buying', label: 'Buying (INR)', icon: ShoppingBag },
@@ -32,6 +59,19 @@ export const BucketListPage: React.FC = () => {
   const [productLink, setProductLink] = useState('');
   const [location, setLocation] = useState('');
   const [notes, setNotes] = useState('');
+  const dateInputRef = useRef<HTMLInputElement>(null);
+
+  // Some phone browsers only open the calendar sheet from an explicit
+  // picker call, not from tapping the date field itself.
+  const openDatePicker = () => {
+    const input = dateInputRef.current;
+    if (!input) return;
+    try {
+      input.showPicker();
+    } catch {
+      input.focus();
+    }
+  };
 
   const tabItems = useMemo(
     () => items.filter((i) => i.category === activeTab),
@@ -251,46 +291,52 @@ export const BucketListPage: React.FC = () => {
               className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] px-3 py-2 text-sm"
             />
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium">Priority</label>
-              <select
-                value={priority}
-                onChange={(e) => setPriority(e.target.value as PurchasePriority)}
-                className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] px-3 py-2 text-sm"
-              >
-                <option value="must_have">Must have</option>
-                <option value="important">Important</option>
-                <option value="optional">Optional</option>
-                <option value="future">Future</option>
-              </select>
+              <span id="bucket-priority-label" className="mb-1.5 block text-xs font-medium">
+                Priority
+              </span>
+              <div role="radiogroup" aria-labelledby="bucket-priority-label" className="flex flex-wrap gap-1.5">
+                {PRIORITY_OPTIONS.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={priority === option.value}
+                    onClick={() => setPriority(option.value)}
+                    className={`min-h-[44px] rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors sm:min-h-0 ${
+                      priority === option.value
+                        ? 'bg-[#5146C7] text-white'
+                        : 'border border-[var(--border-color)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium">Status</label>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as BucketItem['status'])}
-                className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] px-3 py-2 text-sm"
-              >
-                {activeTab === 'buying' ? (
-                  <>
-                    <option value="researching">Researching</option>
-                    <option value="planned">Planned</option>
-                    <option value="saving">Saving</option>
-                    <option value="ready_to_purchase">Ready to purchase</option>
-                    <option value="purchased">Purchased</option>
-                    <option value="postponed">Postponed</option>
-                  </>
-                ) : (
-                  <>
-                    <option value="not_started">Not started</option>
-                    <option value="in_progress">In progress</option>
-                    <option value="ongoing">Ongoing</option>
-                    <option value="completed">Completed</option>
-                    <option value="postponed">Postponed</option>
-                  </>
-                )}
-              </select>
+              <span id="bucket-status-label" className="mb-1.5 block text-xs font-medium">
+                Status
+              </span>
+              <div role="radiogroup" aria-labelledby="bucket-status-label" className="flex flex-wrap gap-1.5">
+                {(activeTab === 'buying' ? BUYING_STATUS_OPTIONS : GENERAL_STATUS_OPTIONS).map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={status === option.value}
+                    onClick={() => setStatus(option.value)}
+                    className={`min-h-[44px] rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors sm:min-h-0 ${
+                      status === option.value
+                        ? 'bg-[#5146C7] text-white'
+                        : 'border border-[var(--border-color)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -321,13 +367,27 @@ export const BucketListPage: React.FC = () => {
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium">Target Date</label>
-              <input
-                type="date"
-                value={targetDate}
-                onChange={(e) => setTargetDate(e.target.value)}
-                className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] px-3 py-2 text-sm"
-              />
+              <label className="mb-1 block text-xs font-medium" htmlFor="bucket-target-date">
+                Target Date
+              </label>
+              <div className="relative">
+                <input
+                  id="bucket-target-date"
+                  ref={dateInputRef}
+                  type="date"
+                  value={targetDate}
+                  onChange={(e) => setTargetDate(e.target.value)}
+                  className="w-full min-w-0 rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] px-3 py-2 pr-12 text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={openDatePicker}
+                  className="absolute right-1.5 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                  aria-label="Open calendar date picker"
+                >
+                  <CalendarDays className="h-5 w-5" />
+                </button>
+              </div>
             </div>
             {activeTab === 'buying' ? (
               <div>
@@ -362,17 +422,17 @@ export const BucketListPage: React.FC = () => {
             />
           </div>
 
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="rounded-lg border border-[var(--border-color)] px-4 py-2 text-sm"
+              className="min-h-[48px] rounded-xl border border-[var(--border-color)] px-4 py-2.5 text-sm font-medium sm:min-h-0 sm:rounded-lg"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded-lg bg-[#5146C7] px-4 py-2 text-sm font-medium text-white hover:bg-[#4338B5]"
+              className="min-h-[48px] rounded-xl bg-[#5146C7] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#4338B5] sm:min-h-0 sm:rounded-lg sm:font-medium"
             >
               Save Item
             </button>
